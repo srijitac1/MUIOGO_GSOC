@@ -1,0 +1,92 @@
+name: Feature Request
+description: Propose a new feature or enhancement
+title: "[Feature]: "
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## Thank you for contributing!
+        
+        Please fill out this form to help us understand your feature request.
+        
+        ### What happens after submission?
+        
+        1. **Maintainers will triage your issue** - We'll review and categorize your request
+        2. **If approved, we'll add the `ready-for-pr` label** - This signals the issue is ready for implementation
+        3. **Only then can PRs be opened** - PRs must reference issues with the `ready-for-pr` label
+        4. **This ensures all work is planned** - Helps us avoid duplicate efforts and maintain focus on priorities
+
+  - type: input
+    id: title
+    attributes:
+      label: Feature Title
+      description: A clear, concise title for the feature
+      placeholder: "Add user authentication system"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: Describe the feature you'd like to see
+      placeholder: |
+        What problem does this solve?
+        What would the feature do?
+        How would it benefit users?
+    validations:
+      required: true
+
+  - type: dropdown
+    id: track
+    attributes:
+      label: Strategic Track
+      description: Which strategic area does this feature align with?
+      options:
+        - Cross-Platform
+        - OG Onboarding
+        - Integration
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      description: How important is this feature? (Maintainers may adjust this)
+      options:
+        - P0 - Critical
+        - P1 - High
+        - P2 - Medium
+        - P3 - Low
+    validations:
+      required: true
+
+  - type: textarea
+    id: related_work
+    attributes:
+      label: Related Work
+      description: Have you searched for similar or related issues/PRs?
+      placeholder: |
+        Please list any related issues or PRs you found:
+        - #123 - Similar feature request
+        - #456 - Related discussion
+        
+        If you didn't find any, please write "None found"
+    validations:
+      required: true
+
+  - type: textarea
+    id: additional_context
+    attributes:
+      label: Additional Context
+      description: Any other information that might be helpful
+      placeholder: |
+        - Screenshots
+        - Code examples
+        - Links to documentation
+        - Use cases
+    validations:
+      required: false

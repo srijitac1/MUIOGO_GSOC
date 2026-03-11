@@ -1,0 +1,67 @@
+[
+  {
+    "name": "track: cross-platform",
+    "color": "0E8A16",
+    "description": "Cross-platform app stability and compatibility"
+  },
+  {
+    "name": "track: og-onboarding",
+    "color": "0E8A16",
+    "description": "OG onboarding and user experience"
+  },
+  {
+    "name": "track: integration",
+    "color": "0E8A16",
+    "description": "OG-CLEWS integration and interoperability"
+  },
+  {
+    "name": "priority: p0",
+    "color": "B60205",
+    "description": "Critical - Immediate attention required"
+  },
+  {
+    "name": "priority: p1",
+    "color": "D93F0B",
+    "description": "High priority - Next sprint"
+  },
+  {
+    "name": "priority: p2",
+    "color": "FBCA04",
+    "description": "Medium priority - Backlog"
+  },
+  {
+    "name": "priority: p3",
+    "color": "FEF2C0",
+    "description": "Low priority - Nice to have"
+  },
+  {
+    "name": "ready-for-pr",
+    "color": "0075CA",
+    "description": "Issue triaged and approved for implementation"
+  },
+  {
+    "name": "needs-info",
+    "color": "D4C5F9",
+    "description": "Waiting for response from contributor"
+  },
+  {
+    "name": "stale",
+    "color": "EEEEEE",
+    "description": "No activity for extended period"
+  },
+  {
+    "name": "pinned",
+    "color": "C2E0C6",
+    "description": "Exempt from stale automation"
+  },
+  {
+    "name": "security",
+    "color": "B60205",
+    "description": "Security-related issue, exempt from automation"
+  },
+  {
+    "name": "blocked",
+    "color": "D93F0B",
+    "description": "Blocked by external dependency, exempt from automation"
+  }
+]
