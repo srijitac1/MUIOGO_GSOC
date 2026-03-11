@@ -1,0 +1,185 @@
+name: PR Intake Validation
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  issues: read
+  pull-requests: write
+  statuses: write
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Validate PR
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const pr_number = context.payload.pull_request.number;
+            const pr_body = context.payload.pull_request.body || '';
+            const pr_title = context.payload.pull_request.title || '';
+            
+            // Get changed files
+            const files = await github.rest.pulls.listFiles({
+              owner,
+              repo,
+              pull_number: pr_number
+            });
+            
+            const changed_files = files.data.map(f => f.filename);
+            const total_changes = files.data.reduce((sum, f) => sum + f.changes, 0);
+            
+            // Validation functions
+            function extractIssueReferences(text) {
+              const patterns = [
+                /#(\d+)/g,
+                /(?:fixes|closes|resolves|fix|close|resolve)\s+#(\d+)/gi,
+                /github\.com\/[^\/]+\/[^\/]+\/issues\/(\d+)/g
+              ];
+              
+              const issues = new Set();
+              for (const pattern of patterns) {
+                const matches = text.matchAll(pattern);
+                for (const match of matches) {
+                  issues.add(parseInt(match[1]));
+                }
+              }
+              
+              return Array.from(issues);
+            }
+            
+            function isTinyDocsExempt(title, files, changes) {
+              const titlePatterns = [/typo/i, /fix typo/i, /^docs:/i, /^doc:/i, /documentation/i];
+              const hasTinyDocsTitle = titlePatterns.some(p => p.test(title));
+              
+              if (!hasTinyDocsTitle) return false;
+              
+              const excludedFiles = ['README.md', 'CONTRIBUTING.md', 'SECURITY.md'];
+              const hasExcludedFile = files.some(f => excludedFiles.includes(f));
+              if (hasExcludedFile) return false;
+              
+              const onlyMarkdown = files.every(f => f.endsWith('.md') || f.endsWith('.txt'));
+              const isSmallChange = changes <= 50;
+              const fewFiles = files.length <= 5;
+              
+              return onlyMarkdown && isSmallChange && fewFiles;
+            }
+            
+            function isOverlapResearchCompleted(text) {
+              const checkboxPatterns = [
+                /- \[x\]\s+I have searched existing issues/i,
+                /- \[X\]\s+I have searched existing issues/i
+              ];
+              
+              return checkboxPatterns.some(p => p.test(text));
+            }
+            
+            // Run validations
+            const validation_results = {
+              is_tiny_docs_exempt: isTinyDocsExempt(pr_title, changed_files, total_changes),
+              linked_issues: extractIssueReferences(pr_body),
+              overlap_research_completed: isOverlapResearchCompleted(pr_body),
+              failure_reasons: []
+            };
+            
+            console.log('Validation results:', JSON.stringify(validation_results, null, 2));
+            
+            // Check issue linkage (unless exempt)
+            if (!validation_results.is_tiny_docs_exempt) {
+              if (validation_results.linked_issues.length === 0) {
+                validation_results.failure_reasons.push('No linked issue found. Please reference an issue using "Fixes #123" or similar.');
+              } else {
+                // Check if linked issues have ready-for-pr label
+                for (const issue_number of validation_results.linked_issues) {
+                  try {
+                    const issue = await github.rest.issues.get({
+                      owner,
+                      repo,
+                      issue_number
+                    });
+                    
+                    const labels = issue.data.labels.map(l => typeof l === 'string' ? l : l.name);
+                    if (!labels.includes('ready-for-pr')) {
+                      validation_results.failure_reasons.push(`Issue #${issue_number} does not have the 'ready-for-pr' label. Please wait for maintainer triage.`);
+                    }
+                  } catch (error) {
+                    validation_results.failure_reasons.push(`Issue #${issue_number} not found or inaccessible.`);
+                  }
+                }
+              }
+              
+              // Check overlap research
+              if (!validation_results.overlap_research_completed) {
+                validation_results.failure_reasons.push('Overlap research checkbox not checked. Please confirm you have searched for related issues and PRs.');
+              }
+            }
+            
+            // Post status check
+            const validation_passed = validation_results.failure_reasons.length === 0;
+            const status_state = validation_passed ? 'success' : 'failure';
+            const status_description = validation_passed 
+              ? 'All intake requirements met' 
+              : `${validation_results.failure_reasons.length} requirement(s) not met`;
+            
+            await github.rest.repos.createCommitStatus({
+              owner,
+              repo,
+              sha: context.payload.pull_request.head.sha,
+              state: status_state,
+              context: 'PR Intake Validation',
+              description: status_description
+            });
+            
+            // Post comment if validation failed
+            if (!validation_passed) {
+              const comment_body = `## ❌ PR Intake Validation Failed
+
+This PR does not meet the contribution intake requirements:
+
+${validation_results.failure_reasons.map((r, i) => `${i + 1}. ${r}`).join('\n')}
+
+### How to fix:
+
+${validation_results.linked_issues.length === 0 && !validation_results.is_tiny_docs_exempt ? `
+- **Create or link an issue**: All PRs must reference an issue that has been triaged by maintainers.
+  - Add "Fixes #123" to your PR description (replace 123 with the issue number)
+  - If no issue exists, please create one first using our issue template
+` : ''}
+
+${validation_results.linked_issues.some(i => validation_results.failure_reasons.some(r => r.includes(`#${i}`) && r.includes('ready-for-pr'))) ? `
+- **Wait for triage**: The linked issue needs to be reviewed and approved by maintainers.
+  - Maintainers will add the 'ready-for-pr' label when the issue is approved
+  - This ensures all work is planned and avoids duplicate efforts
+` : ''}
+
+${!validation_results.overlap_research_completed && !validation_results.is_tiny_docs_exempt ? `
+- **Complete overlap research**: Check the box confirming you've searched for related work.
+  - Search existing issues and PRs for similar or duplicate work
+  - List any related issues/PRs you found in the PR description
+` : ''}
+
+### Exemptions:
+
+Small documentation fixes (typos in .md files, <50 lines changed) are exempt from issue linking requirements.
+
+---
+*This is an automated check. If you believe this is an error, please contact a maintainer.*`;
+              
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: pr_number,
+                body: comment_body
+              });
+            }
+            
+            // Set output for branch protection
+            if (!validation_passed) {
+              core.setFailed('PR intake validation failed');
+            }
